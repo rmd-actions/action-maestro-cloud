@@ -5,6 +5,20 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ACTION_DIR="$(dirname "$SCRIPT_DIR")"
 
+# v4 needs a CLI that forwards MAESTRO_GH_ACTION_VERSION; an older one would quietly get the "Robin" check name.
+MIN_CLI_VERSION="2.14.0"
+
+CLI_VERSION=$(maestro --version 2>/dev/null | tail -n 1 | tr -d '[:space:]')
+CLI_VERSION_OK=""
+if [[ "$CLI_VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+  LOWEST=$(printf '%s\n%s\n' "$MIN_CLI_VERSION" "$CLI_VERSION" | sort -V | head -n 1)
+  [ "$LOWEST" = "$MIN_CLI_VERSION" ] && CLI_VERSION_OK=1
+fi
+if [ -z "$CLI_VERSION_OK" ]; then
+  echo "::error::action-maestro-cloud v4 needs Maestro CLI >= $MIN_CLI_VERSION (found: ${CLI_VERSION:-unknown}). Remove the maestro-cli-version input to use the latest CLI, or raise it to $MIN_CLI_VERSION or newer."
+  exit 1
+fi
+
 env_args=()
 if [ -n "$MDEV_ENV" ]; then
   while IFS= read -r line; do
@@ -45,12 +59,11 @@ CLOUD_COMMAND=(maestro cloud
   ${MDEV_DEVICE_OS:+--device-os "$MDEV_DEVICE_OS"}
   ${MDEV_DEVICE_LOCALE:+--device-locale "$MDEV_DEVICE_LOCALE"}
   ${MDEV_DEVICE_MODEL:+--device-model "$MDEV_DEVICE_MODEL"}
+  ${MDEV_PRIORITY:+--priority "$MDEV_PRIORITY"}
   ${MDEV_INCLUDE_TAGS:+--include-tags "$MDEV_INCLUDE_TAGS"}
   ${MDEV_EXCLUDE_TAGS:+--exclude-tags "$MDEV_EXCLUDE_TAGS"}
   ${MDEV_TIMEOUT:+--timeout "$MDEV_TIMEOUT"}
   ${MDEV_ASYNC:+--async}
-  ${MDEV_ANDROID_API_LEVEL:+--android-api-level "$MDEV_ANDROID_API_LEVEL"}
-  ${MDEV_IOS_VERSION:+--ios-version "$MDEV_IOS_VERSION"}
   "${format_args[@]+"${format_args[@]}"}"
   "${env_args[@]+"${env_args[@]}"}"
   --flows "${MDEV_WORKSPACE:-.maestro}"
